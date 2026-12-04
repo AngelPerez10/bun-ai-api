@@ -20,16 +20,34 @@ export interface AppDeps {
   requireAuth: boolean;
   rateLimitEnabled: boolean;
   systemPrompt: string;
+  /** Zona horaria para añadir la fecha de hoy a las instrucciones; vacío = no se añade. */
+  timeZone?: string;
   heartbeatMs: number;
   maxRequestBodyBytes: number;
 }
 
 type Handler = (req: Request, server: Server<unknown>) => Response | Promise<Response>;
 
-/** Antepone las instrucciones de Zontec sin quitar las que mande el cliente. */
-export function withSystemPrompt(messages: ChatMessage[], systemPrompt: string): ChatMessage[] {
+/** Fecha de hoy en la zona dada ("jueves, 4 de diciembre de 2026"); vacío si la zona no es válida. */
+export function todayIn(timeZone: string, now: Date): string {
+  try {
+    return new Intl.DateTimeFormat('es-MX', { timeZone, dateStyle: 'full' }).format(now);
+  } catch {
+    return '';
+  }
+}
+
+/** Antepone las instrucciones de Zontec (y la fecha de hoy) sin quitar las que mande el cliente. */
+export function withSystemPrompt(
+  messages: ChatMessage[],
+  systemPrompt: string,
+  timeZone = '',
+  now = new Date(),
+): ChatMessage[] {
   if (!systemPrompt.trim()) return messages;
-  return [{ role: 'system', content: systemPrompt }, ...messages];
+  const today = timeZone ? todayIn(timeZone, now) : '';
+  const content = today ? `${systemPrompt.trim()} Fecha de hoy: ${today}.` : systemPrompt;
+  return [{ role: 'system', content }, ...messages];
 }
 
 /** Clave para "sticky": API key + primer mensaje del usuario, resumida en un hash. */
@@ -78,7 +96,7 @@ export function createApp(deps: AppDeps) {
     try {
       opened = await openFirstStream(
         registry.order(key),
-        withSystemPrompt(messages, deps.systemPrompt),
+        withSystemPrompt(messages, deps.systemPrompt, deps.timeZone),
         controller.signal,
         (service, err) => {
           registry.markFailure(service);
@@ -213,6 +231,7 @@ export function defaultDeps(registry: ProviderRegistry, keys: ApiKeyManager, lim
     requireAuth: config.requireAuth,
     rateLimitEnabled: config.rateLimitEnabled,
     systemPrompt: config.systemPrompt,
+    timeZone: config.timeZone,
     heartbeatMs: config.heartbeatMs,
     maxRequestBodyBytes: config.maxRequestBodyBytes,
   };
