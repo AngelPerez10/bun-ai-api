@@ -1,7 +1,9 @@
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { config } from '../config';
 import { logger } from './logger';
 
 interface ApiKey {
-  key: string;
+  id: string;
   name: string;
   createdAt: string;
   lastUsed: string | null;
@@ -9,128 +11,95 @@ interface ApiKey {
   enabled: boolean;
 }
 
-class ApiKeyManager {
-  private keys: Map<string, ApiKey> = new Map();
-  private masterKey: string;
+function sha256(value: string): Buffer {
+  return createHash('sha256').update(value).digest();
+}
 
-  constructor() {
-    this.masterKey = process.env.MASTER_API_KEY || this.generateKey();
-    
-    if (!process.env.MASTER_API_KEY) {
-      logger.warn('MASTER_API_KEY not set, generated temporary key');
-    }
+/** Comparación en tiempo constante (se comparan digests para igualar longitudes). */
+export function safeEqual(a: string, b: string): boolean {
+  return timingSafeEqual(sha256(a), sha256(b));
+}
 
-    const publicKeys = process.env.PUBLIC_API_KEYS?.split(',').filter(k => k.trim());
-    if (publicKeys && publicKeys.length > 0) {
-      publicKeys.forEach((key, index) => {
-        this.keys.set(key.trim(), {
-          key: key.trim(),
-          name: `Public Key ${index + 1}`,
-          createdAt: new Date().toISOString(),
-          lastUsed: null,
-          requestCount: 0,
-          enabled: true,
-        });
-      });
-      logger.info('Loaded public API keys', { count: publicKeys.length });
-    }
+/** Identificador corto y no reversible de una clave, apto para logs. */
+export function keyId(key: string): string {
+  return sha256(key).toString('hex').slice(0, 12);
+}
+
+export function generateKey(prefix = 'sk_'): string {
+  return prefix + randomBytes(24).toString('base64url');
+}
+
+/**
+ * Claves de API en memoria: las de PUBLIC_API_KEYS se cargan al arrancar; las creadas por
+ * /admin/keys se pierden al reiniciar (Render reinicia en cada despliegue y, en el plan free,
+ * tras dormirse). Para una clave permanente, añádela a PUBLIC_API_KEYS.
+ */
+export class ApiKeyManager {
+  private readonly keys = new Map<string, ApiKey>();
+  private readonly masterKey: string | null;
+
+  constructor(masterKey: string, publicKeys: readonly string[]) {
+    this.masterKey = masterKey || null;
+    publicKeys.forEach((key, index) => this.add(key, `Public Key ${index + 1}`));
   }
 
-  generateKey(): string {
-    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-    let key = 'sk_';
-    for (let i = 0; i < 32; i++) {
-      key += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
-    return key;
-  }
-
-  createKey(name: string, masterKey: string): { success: boolean; key?: string; error?: string } {
-    if (masterKey !== this.masterKey) {
-      return { success: false, error: 'Invalid master key' };
-    }
-
-    const newKey = this.generateKey();
-    this.keys.set(newKey, {
-      key: newKey,
+  private add(key: string, name: string) {
+    this.keys.set(key, {
+      id: keyId(key),
       name,
       createdAt: new Date().toISOString(),
       lastUsed: null,
       requestCount: 0,
       enabled: true,
     });
-
-    logger.info('API key created', { name, key: newKey.substring(0, 10) + '...' });
-    return { success: true, key: newKey };
   }
 
-  validateKey(key: string): { valid: boolean; keyData?: ApiKey } {
-    const keyData = this.keys.get(key);
-    
-    if (!keyData) {
-      return { valid: false };
-    }
-
-    if (!keyData.enabled) {
-      return { valid: false };
-    }
-
-    keyData.lastUsed = new Date().toISOString();
-    keyData.requestCount++;
-
-    return { valid: true, keyData };
+  get size(): number {
+    return this.keys.size;
   }
 
-  listKeys(masterKey: string): { success: boolean; keys?: any[]; error?: string } {
-    if (masterKey !== this.masterKey) {
-      return { success: false, error: 'Invalid master key' };
-    }
-
-    const keysList = Array.from(this.keys.values()).map(k => ({
-      key: k.key.substring(0, 10) + '...',
-      name: k.name,
-      createdAt: k.createdAt,
-      lastUsed: k.lastUsed,
-      requestCount: k.requestCount,
-      enabled: k.enabled,
-    }));
-
-    return { success: true, keys: keysList };
+  isMaster(key: string | null): boolean {
+    return !!key && !!this.masterKey && safeEqual(key, this.masterKey);
   }
 
-  revokeKey(key: string, masterKey: string): { success: boolean; error?: string } {
-    if (masterKey !== this.masterKey) {
-      return { success: false, error: 'Invalid master key' };
-    }
-
-    const keyData = this.keys.get(key);
-    if (!keyData) {
-      return { success: false, error: 'Key not found' };
-    }
-
-    keyData.enabled = false;
-    logger.info('API key revoked', { key: key.substring(0, 10) + '...' });
-    return { success: true };
+  validate(key: string): boolean {
+    const data = this.keys.get(key);
+    if (!data?.enabled) return false;
+    data.lastUsed = new Date().toISOString();
+    data.requestCount++;
+    return true;
   }
 
-  getMasterKey(): string {
-    return this.masterKey;
+  create(name: string): string {
+    const key = generateKey();
+    this.add(key, name);
+    logger.info('API key created', { name, keyId: keyId(key) });
+    return key;
+  }
+
+  list() {
+    return Array.from(this.keys.values()).map(k => ({ ...k }));
+  }
+
+  /** Desactiva una clave por su valor o por su id. */
+  revoke(keyOrId: string): boolean {
+    for (const [key, data] of this.keys) {
+      if (key === keyOrId || data.id === keyOrId) {
+        data.enabled = false;
+        logger.info('API key revoked', { keyId: data.id });
+        return true;
+      }
+    }
+    return false;
   }
 }
 
-export const apiKeyManager = new ApiKeyManager();
+export const apiKeyManager = new ApiKeyManager(config.masterApiKey, config.publicApiKeys);
 
 export function extractApiKey(req: Request): string | null {
   const authHeader = req.headers.get('Authorization');
-  
   if (authHeader?.startsWith('Bearer ')) {
-    return authHeader.substring(7);
+    return authHeader.slice(7).trim() || null;
   }
-
-  const apiKeyHeader = req.headers.get('X-API-Key');
-  if (apiKeyHeader) {
-    return apiKeyHeader;
-  }
-
-  return null;
+  return req.headers.get('X-API-Key')?.trim() || null;
 }

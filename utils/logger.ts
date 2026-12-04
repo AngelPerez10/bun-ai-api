@@ -1,39 +1,24 @@
+import { config } from '../config';
+
 type LogLevel = 'info' | 'warn' | 'error' | 'debug';
+type Meta = Record<string, unknown>;
 
-interface LogData {
-  level: LogLevel;
-  message: string;
-  timestamp: string;
-  [key: string]: any;
+function write(level: LogLevel, message: string, meta?: Meta) {
+  const line = JSON.stringify({ level, message, timestamp: new Date().toISOString(), ...meta });
+  if (level === 'error') console.error(line);
+  else if (level === 'warn') console.warn(line);
+  else console.log(line);
 }
 
-class Logger {
-  private formatLog(level: LogLevel, message: string, meta?: Record<string, any>): LogData {
-    return {
-      level,
-      message,
-      timestamp: new Date().toISOString(),
-      ...meta,
-    };
-  }
+export const logger = {
+  info: (message: string, meta?: Meta) => write('info', message, meta),
+  warn: (message: string, meta?: Meta) => write('warn', message, meta),
+  error: (message: string, meta?: Meta) => write('error', message, meta),
+  debug: (message: string, meta?: Meta) => {
+    if (config.debug) write('debug', message, meta);
+  },
+};
 
-  info(message: string, meta?: Record<string, any>) {
-    console.log(JSON.stringify(this.formatLog('info', message, meta)));
-  }
-
-  warn(message: string, meta?: Record<string, any>) {
-    console.warn(JSON.stringify(this.formatLog('warn', message, meta)));
-  }
-
-  error(message: string, meta?: Record<string, any>) {
-    console.error(JSON.stringify(this.formatLog('error', message, meta)));
-  }
-
-  debug(message: string, meta?: Record<string, any>) {
-    if (process.env.DEBUG === 'true') {
-      console.log(JSON.stringify(this.formatLog('debug', message, meta)));
-    }
-  }
+export function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
 }
-
-export const logger = new Logger();

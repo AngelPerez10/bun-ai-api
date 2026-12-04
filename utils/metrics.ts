@@ -1,59 +1,47 @@
+export type Outcome = 'completed' | 'failed' | 'aborted';
+
 interface ServiceMetrics {
   requests: number;
   errors: number;
+  aborted: number;
   totalDuration: number;
   lastUsed: string | null;
 }
 
 class MetricsCollector {
-  private metrics: Map<string, ServiceMetrics> = new Map();
-  private startTime: Date = new Date();
+  private readonly metrics = new Map<string, ServiceMetrics>();
+  private readonly startTime = Date.now();
 
-  recordRequest(serviceName: string, duration: number, success: boolean) {
-    if (!this.metrics.has(serviceName)) {
-      this.metrics.set(serviceName, {
-        requests: 0,
-        errors: 0,
-        totalDuration: 0,
-        lastUsed: null,
-      });
+  record(serviceId: string, durationMs: number, outcome: Outcome) {
+    let m = this.metrics.get(serviceId);
+    if (!m) {
+      m = { requests: 0, errors: 0, aborted: 0, totalDuration: 0, lastUsed: null };
+      this.metrics.set(serviceId, m);
     }
-
-    const metric = this.metrics.get(serviceName)!;
-    metric.requests++;
-    metric.totalDuration += duration;
-    metric.lastUsed = new Date().toISOString();
-
-    if (!success) {
-      metric.errors++;
-    }
+    m.requests++;
+    m.totalDuration += durationMs;
+    m.lastUsed = new Date().toISOString();
+    if (outcome === 'failed') m.errors++;
+    if (outcome === 'aborted') m.aborted++;
   }
 
-  getMetrics() {
-    const services: Record<string, any> = {};
-
-    for (const [name, metric] of this.metrics.entries()) {
-      services[name] = {
-        requests: metric.requests,
-        errors: metric.errors,
-        avgDuration: metric.requests > 0 ? Math.round(metric.totalDuration / metric.requests) : 0,
-        lastUsed: metric.lastUsed,
-        successRate: metric.requests > 0 
-          ? `${(((metric.requests - metric.errors) / metric.requests) * 100).toFixed(2)}%`
-          : '0%',
+  snapshot() {
+    const services: Record<string, unknown> = {};
+    for (const [id, m] of this.metrics) {
+      services[id] = {
+        requests: m.requests,
+        errors: m.errors,
+        aborted: m.aborted,
+        avgDurationMs: m.requests > 0 ? Math.round(m.totalDuration / m.requests) : 0,
+        lastUsed: m.lastUsed,
+        successRate: m.requests > 0 ? `${(((m.requests - m.errors) / m.requests) * 100).toFixed(2)}%` : '0%',
       };
     }
-
     return {
-      uptime: Math.floor((Date.now() - this.startTime.getTime()) / 1000),
+      uptimeS: Math.floor((Date.now() - this.startTime) / 1000),
       totalRequests: Array.from(this.metrics.values()).reduce((sum, m) => sum + m.requests, 0),
       services,
     };
-  }
-
-  reset() {
-    this.metrics.clear();
-    this.startTime = new Date();
   }
 }
 

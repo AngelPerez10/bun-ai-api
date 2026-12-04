@@ -45,5 +45,8 @@ export function validateChatRequest(body: any): { messages: ChatMessage[] } {
     }
   }
 
-  return { messages: body.messages };
+  // Solo role y content llegan a los proveedores: campos extra (images, tool_calls…) se descartan.
+  return {
+    messages: body.messages.map((m: ChatMessage) => ({ role: m.role, content: m.content })),
+  };
 }
