@@ -3,16 +3,28 @@ services:
     name: multi-ai-api
     runtime: docker
     plan: free
-    buildCommand: bun install
-    startCommand: bun run index.ts
+    healthCheckPath: /health
     envVars:
-      - key: PORT
-        value: 3000
+      # Autenticación (los valores se ponen a mano en el panel de Render)
       - key: REQUIRE_AUTH
         value: true
+      - key: MASTER_API_KEY
+        sync: false
+      - key: PUBLIC_API_KEYS # debe incluir el AI_API_KEY del backend Django
+        sync: false
       - key: RATE_LIMIT_ENABLED
         value: true
       - key: RATE_LIMIT_MAX
         value: 10
       - key: RATE_LIMIT_WINDOW_MS
         value: 60000
+      # IA de Zontec: Ollama en el servidor, alcanzado por Tailscale.
+      - key: OLLAMA_URL
+        value: http://100.x.y.z:11434
+      - key: OLLAMA_MODEL
+        value: qwen3.5:9b
+      - key: TS_HOSTNAME
+        value: render-zontec-ai
+      # Llave de Tailscale (reutilizable + efímera).
+      - key: TS_AUTHKEY
+        sync: false

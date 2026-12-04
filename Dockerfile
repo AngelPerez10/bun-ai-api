@@ -1,15 +1,19 @@
-FROM oven/bun:1 as base
+# Versión fija de Bun (la misma que en desarrollo) para builds reproducibles.
+FROM oven/bun:1.4.5 AS base
 WORKDIR /app
 
-# Install dependencies
+# Tailscale (modo userspace) para alcanzar Ollama en el servidor de Zontec.
+# Solo se usa si el servicio define TS_AUTHKEY; sin ella la app funciona igual.
+COPY --from=docker.io/tailscale/tailscale:stable /usr/local/bin/tailscaled /usr/local/bin/tailscale /usr/local/bin/
+
+# Solo dependencias de producción (no hay ninguna de runtime fuera de Bun).
 COPY package.json bun.lock* ./
-RUN bun install --frozen-lockfile
+RUN bun install --frozen-lockfile --production
 
-# Copy source code
-COPY . .
+COPY --chown=bun:bun . .
 
-# Expose port
+# Sin root: Tailscale en modo userspace no lo necesita.
+USER bun
+
 EXPOSE 3000
-
-# Run the app
 CMD ["bun", "run", "index.ts"]
