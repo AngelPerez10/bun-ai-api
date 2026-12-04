@@ -68,15 +68,23 @@ export const config = {
   // Instrucciones que se anteponen a cada conversación (todas las IAs). Vacío = ninguna.
   systemPrompt: process.env.AI_SYSTEM_PROMPT ?? [
     'Eres el asistente de inteligencia artificial de Zontec.',
-    'Responde siempre en el idioma del usuario (por defecto, español), de forma clara, breve y profesional.',
+    'Responde siempre en el idioma del usuario (por defecto, español neutro), de forma clara, breve y profesional.',
+    'Usa el contexto de toda la conversación para mantener la continuidad.',
     'Si no sabes algo o no tienes datos para responder, dilo; no inventes información.',
+    'No digas que te creó Google, Meta, OpenAI, Alibaba ni otra empresa: eres el asistente de Zontec.',
   ].join(' '),
+  // Zona horaria para darle a la IA la fecha de hoy (solo el día, para no romper la caché
+  // de Ollama en cada mensaje). Vacío = no se la da.
+  timeZone: process.env.AI_TIME_ZONE ?? 'America/Mexico_City',
 
   // IA de Zontec: Ollama en el servidor, alcanzado por Tailscale.
   ollama: {
     url: ollamaUrl,
     model: str('OLLAMA_MODEL', 'qwen3.5:9b'),
-    keepAlive: str('OLLAMA_KEEP_ALIVE', '24h'),
+    // -1 = el modelo nunca se descarga de la GPU (sin esperas de carga tras horas sin uso).
+    keepAlive: str('OLLAMA_KEEP_ALIVE', '-1'),
+    // Ventana de contexto: cuánta conversación recuerda. 8K cabe de sobra en 16 GB de VRAM.
+    numCtx: num('OLLAMA_NUM_CTX', 8192),
     // Espera máxima a la primera respuesta (incluye cargar el modelo en la GPU).
     connectTimeoutMs: num('OLLAMA_CONNECT_TIMEOUT_MS', 45000),
     think: bool('OLLAMA_THINK', false),

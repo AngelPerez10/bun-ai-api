@@ -5,6 +5,11 @@ import { failFromResponse, fetchWithTimeout, parseNDJSON } from './_stream';
 
 const NAME = `Ollama (${config.ollama.model})`;
 
+/** Ollama acepta duraciones ("24h") o segundos como número (-1 = siempre cargado). */
+export function keepAlive(value: string): string | number {
+  return /^-?\d+$/.test(value) ? Number(value) : value;
+}
+
 /** IA de Zontec: Ollama en el servidor, alcanzado por Tailscale (OLLAMA_URL=http://100.x.y.z:11434). */
 export const ollamaService: AIService = {
   id: 'ollama',
@@ -29,8 +34,8 @@ export const ollamaService: AIService = {
           messages,
           stream: true,
           think: config.ollama.think,
-          keep_alive: config.ollama.keepAlive,
-          options: { num_predict: config.ollama.numPredict },
+          keep_alive: keepAlive(config.ollama.keepAlive),
+          options: { num_ctx: config.ollama.numCtx, num_predict: config.ollama.numPredict },
         }),
         ...(proxy ? { proxy } : {}),
       },

@@ -2,7 +2,7 @@ services:
   - type: web
     name: multi-ai-api
     runtime: docker
-    plan: free
+    plan: starter
     healthCheckPath: /health
     envVars:
       # Autenticación (los valores se ponen a mano en el panel de Render)
