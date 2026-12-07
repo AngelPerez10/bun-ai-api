@@ -1,7 +1,7 @@
 import { createApp, defaultDeps } from './app';
 import { config, validateEnv } from './config';
 import { ProviderRegistry } from './providers/registry';
-import { ollamaService } from './services/ollama';
+import { ollamaService, startOllamaWarmup } from './services/ollama';
 import { apiKeyManager } from './utils/auth';
 import { logger } from './utils/logger';
 import { rateLimiter } from './utils/ratelimit';
@@ -35,3 +35,6 @@ logger.info('Server started', {
 
 // En segundo plano: mientras Tailscale conecta, /chat responde 503 y el backend reintenta.
 void startTailscale();
+
+// Mantiene el modelo cargado en la GPU; si Tailscale aún no conecta, espera a la siguiente vuelta.
+startOllamaWarmup();

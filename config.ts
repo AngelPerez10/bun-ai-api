@@ -90,6 +90,9 @@ export const config = {
     think: bool('OLLAMA_THINK', false),
     // Tope de tokens por respuesta, para que nadie ocupe la GPU indefinidamente.
     numPredict: num('OLLAMA_NUM_PREDICT', 2048),
+    // Cada cuánto se revisa que el modelo siga cargado en la GPU (y se carga si no).
+    // Evita que el primer usuario tras reiniciar el servidor espere ~25 s. 0 = desactivado.
+    warmupIntervalMs: num('OLLAMA_WARMUP_INTERVAL_MS', 60000),
   },
 
   tailscale: {

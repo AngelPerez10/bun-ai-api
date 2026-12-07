@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { todayIn, withSystemPrompt } from '../app';
-import { keepAlive } from '../services/ollama';
+import { keepAlive, needsWarmUp } from '../services/ollama';
 
 const user = { role: 'user' as const, content: 'hola' };
 // 5 de diciembre 03:00 UTC = 4 de diciembre 21:00 en Ciudad de México.
@@ -32,5 +32,28 @@ describe('keepAlive de Ollama', () => {
     expect(keepAlive('-1')).toBe(-1);
     expect(keepAlive('3600')).toBe(3600);
     expect(keepAlive('24h')).toBe('24h');
+  });
+});
+
+describe('needsWarmUp', () => {
+  const loaded = (model: string, context_length?: number) => ({ models: [{ name: model, model, context_length }] });
+
+  test('carga si no hay ningún modelo en la GPU', () => {
+    expect(needsWarmUp({ models: [] }, 'qwen3.5:9b', 8192)).toBe(true);
+    expect(needsWarmUp(null, 'qwen3.5:9b', 8192)).toBe(true);
+  });
+
+  test('no hace nada si ya está cargado con el mismo contexto', () => {
+    expect(needsWarmUp(loaded('qwen3.5:9b', 8192), 'qwen3.5:9b', 8192)).toBe(false);
+    expect(needsWarmUp(loaded('qwen3.5:9b'), 'qwen3.5:9b', 8192)).toBe(false);
+  });
+
+  test('recarga si está con otro contexto (el chat lo recargaría igual)', () => {
+    expect(needsWarmUp(loaded('qwen3.5:9b', 4096), 'qwen3.5:9b', 8192)).toBe(true);
+  });
+
+  test('otro modelo cargado no cuenta; sin etiqueta equivale a :latest', () => {
+    expect(needsWarmUp(loaded('llama3:latest', 8192), 'qwen3.5:9b', 8192)).toBe(true);
+    expect(needsWarmUp(loaded('qwen3.5:latest', 8192), 'qwen3.5', 8192)).toBe(false);
   });
 });
