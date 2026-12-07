@@ -1,22 +1,20 @@
 # 🤖 Zontec AI API
 
-API de chat con streaming (SSE) para la IA de Zontec. Responde con **Ollama en el servidor de Zontec** (GPU propia, alcanzado por Tailscale) y usa proveedores en la nube solo como **respaldo**. Construida con Bun y TypeScript, sin dependencias de runtime.
+API de chat con streaming (SSE) para la IA de Zontec. Responde **solo con Ollama en el servidor de Zontec** (qwen3.5:9b, GPU propia, alcanzado por Tailscale): los mensajes nunca salen a proveedores en la nube. Construida con Bun y TypeScript, sin dependencias de runtime.
 
 ```
 Frontend Zontec → Backend Django (/api/ai/chat/) → esta API (Render)
                                                      │ Tailscale (userspace)
                                                      ▼
                                           Ollama en el servidor (qwen3.5:9b)
-                                                     │ si no responde ↓
-                                          Groq / Cerebras / OpenRouter / Gemini / HF
 ```
 
 ## Características
 
-- **Prioridad a la IA propia** (`SELECTION_STRATEGY=priority`): siempre Ollama primero; la nube solo si falla. Un proveedor caído pasa al final de la cola durante `PROVIDER_COOLDOWN_MS`.
+- **Solo IA propia**: si el servidor no responde, `/chat` devuelve 503 con `Retry-After` y el backend Django reintenta.
 - **Streaming robusto**: heartbeat para conexiones largas, corte si el proveedor se cuelga, y **cancelación del proveedor si el cliente se desconecta** (la GPU deja de generar).
 - **Seguridad**: auth por API key activada por defecto, comparación en tiempo constante, claves criptográficas, rate limit por clave, límite de tamaño del body, CORS configurable, sin detalles internos en los errores.
-- **Instrucciones de Zontec** (`AI_SYSTEM_PROMPT`) antepuestas a cada conversación, en todos los proveedores.
+- **Instrucciones de Zontec** (`AI_SYSTEM_PROMPT`) antepuestas a cada conversación.
 
 ## Endpoints
 
@@ -62,7 +60,6 @@ Ver [`.env.example`](.env.example). Lo mínimo:
 | `TS_AUTHKEY` | Llave de Tailscale reutilizable y efímera (solo en Render) |
 | `MASTER_API_KEY` | Clave de administración |
 | `PUBLIC_API_KEYS` | Claves de cliente, separadas por comas (incluye la del backend Django) |
-| `GROQ_API_KEY`, `GEMINI_API_KEY`… | Opcionales: respaldo en la nube |
 
 ## Desarrollo
 
@@ -82,8 +79,8 @@ index.ts                 arranque: config, registro de proveedores, Bun.serve, T
 app.ts                   rutas y handlers (createApp, inyectable en tests)
 config.ts                toda la configuración (único lector de process.env)
 http/                    respuestas + CORS, guards (auth, rate limit, body), SSE
-providers/               registro (orden y estrategia) y respaldo entre proveedores
-services/                Ollama, proveedores OpenAI-compatibles, Gemini, parsers de streaming
+providers/               registro y apertura del stream del proveedor
+services/                Ollama y parsers de streaming
 utils/                   auth, rate limit, métricas, logger, Tailscale
 tests/                   bun test
 ```

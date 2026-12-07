@@ -22,7 +22,6 @@ Docker, desde este repositorio (`render.yaml`). Variables en **Environment**:
 | `PUBLIC_API_KEYS` | claves de cliente separadas por comas; incluye el `AI_API_KEY` del backend Django 🔒 |
 | `OLLAMA_URL` | `http://100.x.y.z:11434` |
 | `CORS_ORIGINS` | orígenes permitidos (no hace falta para llamadas servidor a servidor) |
-| `GROQ_API_KEY`, `GEMINI_API_KEY`… | opcionales: respaldo |
 
 Generar una clave: `bun -e "console.log('sk_master_' + crypto.randomUUID().replaceAll('-', ''))"`.
 
@@ -46,6 +45,6 @@ curl -N https://TU-SERVICIO.onrender.com/chat -H "Authorization: Bearer $API_KEY
 | Síntoma | Causa probable |
 |---|---|
 | `/metrics` → `tailscale: "failed"` | `TS_AUTHKEY` caducada o no reutilizable; ver logs `tailscale up failed` |
-| 503 en `/chat` | Servidor apagado / Ollama caído y sin respaldo configurado |
+| 503 en `/chat` | Servidor apagado, Ollama caído o Tailscale desconectado |
 | 403 | La clave del backend no está en `PUBLIC_API_KEYS` |
 | Respuestas lentas la primera vez | Render despertando (free) o modelo cargándose en la GPU |
