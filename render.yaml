@@ -14,8 +14,9 @@ services:
         sync: false
       - key: RATE_LIMIT_ENABLED
         value: true
+      # Django ya limita por usuario; esta llave la comparte todo el personal.
       - key: RATE_LIMIT_MAX
-        value: 10
+        value: 60
       - key: RATE_LIMIT_WINDOW_MS
         value: 60000
       # IA de Zontec: Ollama en el servidor, alcanzado por Tailscale.
