@@ -7,7 +7,7 @@ const tool = (over: any = {}) => ({
   ...over,
 });
 const withFn = (fn: any) => tool({ function: { name: 'buscar_producto', description: 'd', parameters: {}, ...fn } });
-const user = { role: 'user', content: 'hola' };
+const user = { role: 'user' as const, content: 'hola' };
 const call = { role: 'assistant', content: '', tool_calls: [{ function: { name: 'buscar_producto', arguments: { q: 'x' } } }] };
 const res = { role: 'tool', tool_name: 'buscar_producto', content: '{}' };
 const bad = (body: any) => expect(() => validateChatRequest(body)).toThrow(ValidationError);

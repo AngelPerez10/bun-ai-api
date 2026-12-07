@@ -62,7 +62,11 @@ export const ollamaService: AIService = {
           stream: true,
           think: config.ollama.think,
           keep_alive: keepAlive(config.ollama.keepAlive),
-          options: { num_ctx: config.ollama.numCtx, num_predict: config.ollama.numPredict },
+          options: {
+            num_ctx: config.ollama.numCtx,
+            num_predict: config.ollama.numPredict,
+            ...(tools?.length ? { temperature: config.ollama.toolsTemperature } : {}),
+          },
         }),
         ...(proxy ? { proxy } : {}),
       },

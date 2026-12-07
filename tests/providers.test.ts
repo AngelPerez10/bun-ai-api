@@ -136,6 +136,19 @@ describe('Ollama', () => {
     expect(sent[0].messages).toEqual(history);
   });
 
+  test('con tools: options.temperature es la de herramientas (0.3 por defecto)', async () => {
+    serve(['{"message":{"content":"ok"},"done":true}\n']);
+    await collect(await ollamaService.chat(msgs, { signal: signal(), tools }));
+    expect(config.ollama.toolsTemperature).toBe(0.3);
+    expect(sent[0].options.temperature).toBe(0.3);
+  });
+
+  test('sin tools: options no lleva temperature', async () => {
+    serve(['{"message":{"content":"ok"},"done":true}\n']);
+    await collect(await ollamaService.chat(msgs, { signal: signal() }));
+    expect('temperature' in sent[0].options).toBe(false);
+  });
+
   test('sin tools: el body es exactamente el de siempre', async () => {
     serve(['{"message":{"content":"ok"},"done":true}\n']);
     await collect(await ollamaService.chat(msgs, { signal: signal() }));

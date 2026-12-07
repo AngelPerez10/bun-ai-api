@@ -72,6 +72,7 @@ Ver [`.env.example`](.env.example). Lo mínimo:
 | Variable | Descripción |
 |---|---|
 | `OLLAMA_URL` | Ollama del servidor (`http://100.x.y.z:11434` por Tailscale) |
+| `OLLAMA_TOOLS_TEMPERATURE` | Temperatura cuando la petición trae `tools` (por defecto `0.3`; evita que el modelo invente datos sin llamar la herramienta) |
 | `TS_AUTHKEY` | Llave de Tailscale reutilizable y efímera (solo en Render) |
 | `MASTER_API_KEY` | Clave de administración |
 | `PUBLIC_API_KEYS` | Claves de cliente, separadas por comas (incluye la del backend Django) |

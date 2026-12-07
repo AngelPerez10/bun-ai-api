@@ -24,6 +24,8 @@ services:
         value: http://100.x.y.z:11434
       - key: OLLAMA_MODEL
         value: qwen3.5:9b
+      - key: OLLAMA_TOOLS_TEMPERATURE
+        value: 0.3
       - key: TS_HOSTNAME
         value: render-zontec-ai
       # Llave de Tailscale (reutilizable + efímera).
