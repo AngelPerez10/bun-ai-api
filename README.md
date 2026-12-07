@@ -53,7 +53,7 @@ Si el proveedor falla a mitad de respuesta llega `data: {"error":"stream_interru
 
 El body puede traer `tools` (definiciones `{"type":"function","function":{"name","description","parameters"}}`). Entonces solo responden proveedores que declaran soporte (`supportsTools`; hoy Ollama); si ninguno lo tiene, `503`. `tools: []` es lo mismo que no mandarlo. Sin `tools`, la petición y la respuesta son exactamente las de arriba.
 
-Cuando el modelo pide ejecutar herramientas llega un evento con las llamadas (`arguments` es un objeto, tal como lo da el modelo) y después `[DONE]`:
+Cuando el modelo pide ejecutar herramientas llegan uno o más eventos `tool_calls` (uno por cada fragmento del modelo que trae llamadas): quien llama debe juntarlos todos hasta `[DONE]`. `arguments` se pasa tal como lo da el modelo: normalmente un objeto, pero puede ser un texto JSON. Por ejemplo:
 
 ```
 data: {"tool_calls":[{"function":{"name":"buscar_syscom","arguments":{"busqueda":"cámara bala 4k"}}}]}
