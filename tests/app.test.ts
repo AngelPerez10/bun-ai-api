@@ -4,7 +4,7 @@ import { ProviderRegistry } from '../providers/registry';
 import { ApiKeyManager, generateKey, safeEqual } from '../utils/auth';
 import { RateLimiter } from '../utils/ratelimit';
 import { validateChatRequest, ValidationError } from '../utils/validation';
-import type { AIService } from '../types';
+import type { AIService, ToolDefinition } from '../types';
 import { fakeService } from './helpers';
 
 const MASTER = 'sk_master_test';
@@ -53,6 +53,53 @@ describe('app', () => {
       { role: 'system', content: 'Eres Zontec.' },
       { role: 'user', content: 'hola' },
     ]);
+  });
+
+  test('chat con tools: SSE trae tool_calls y luego [DONE]; mensajes system del cliente después del gateway', async () => {
+    const call = { function: { name: 'buscar_syscom', arguments: { busqueda: 'cámara' } } };
+    const a = fakeService('a', { supportsTools: true, chunks: [{ type: 'tool_calls', calls: [call] }] });
+    const { url } = start([a], { maxRequestBodyBytes: 8192 });
+    const tools: ToolDefinition[] = [
+      { type: 'function', function: { name: 'buscar_syscom', description: 'Busca', parameters: { type: 'object' } } },
+    ];
+    const body = JSON.stringify({
+      messages: [
+        { role: 'system', content: 'Reglas de herramientas.' },
+        { role: 'user', content: 'busca cámaras' },
+      ],
+      tools,
+    });
+    const res = await fetch(`${url}/chat`, { method: 'POST', body, headers: authed });
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe(`data: ${JSON.stringify({ tool_calls: [call] })}\n\ndata: [DONE]\n\n`);
+    expect(a.calls[0]).toEqual([
+      { role: 'system', content: 'Eres Zontec.' },
+      { role: 'system', content: 'Reglas de herramientas.' },
+      { role: 'user', content: 'busca cámaras' },
+    ]);
+    expect(a.optionCalls[0]?.tools).toEqual(tools);
+  });
+
+  test('chat con tools y ningún proveedor que las soporte: 503', async () => {
+    const a = fakeService('a');
+    const { url } = start([a], { maxRequestBodyBytes: 8192 });
+    const body = JSON.stringify({
+      messages: [{ role: 'user', content: 'hola' }],
+      tools: [{ type: 'function', function: { name: 'x', description: 'x', parameters: {} } }],
+    });
+    const res = await fetch(`${url}/chat`, { method: 'POST', body, headers: authed });
+    expect(res.status).toBe(503);
+    expect(res.headers.get('retry-after')).toBe('5');
+    expect(a.calls).toHaveLength(0);
+  });
+
+  test('chat con tools vacío: igual que sin tools (sin opciones de herramientas)', async () => {
+    const a = fakeService('a');
+    const { url } = start([a]);
+    const body = JSON.stringify({ messages: [{ role: 'user', content: 'hola' }], tools: [] });
+    const res = await fetch(`${url}/chat`, { method: 'POST', body, headers: authed });
+    expect(await res.text()).toBe('data: {"content":"hola desde a"}\n\ndata: [DONE]\n\n');
+    expect(Object.keys(a.optionCalls[0]!)).toEqual(['signal']);
   });
 
   test('respaldo: si el primero falla responde el segundo', async () => {

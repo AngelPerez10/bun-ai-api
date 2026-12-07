@@ -1,4 +1,4 @@
-import { ProviderError, type AIService, type ChatMessage } from '../types';
+import { ProviderError, type AIService, type ChatMessage, type ChatOptions, type StreamEvent, type ToolDefinition } from '../types';
 import { errorMessage } from '../utils/logger';
 
 export interface ProviderFailure {
@@ -31,29 +31,41 @@ function abortableSleep(ms: number, signal: AbortSignal): Promise<void> {
 
 interface OpenResult {
   service: AIService;
-  stream: AsyncIterable<string>;
+  stream: AsyncIterable<StreamEvent>;
 }
 
 /**
  * Abre el stream del primer proveedor que responda, en el orden dado. Reintenta el mismo
  * proveedor solo ante errores reintentables y si declara `retry`. Si el cliente se va, se detiene.
  * El respaldo solo es posible antes del primer trozo: una vez empezada la respuesta, no se cambia.
+ * Con `tools` (no vacío) solo se prueban los proveedores con `supportsTools`; si no hay ninguno,
+ * es `AllProvidersFailedError` sin llamar a nadie. `tools: []` equivale a no mandar herramientas.
  */
 export async function openFirstStream(
   candidates: AIService[],
   messages: ChatMessage[],
   signal: AbortSignal,
   onFailure?: (service: AIService, error: unknown) => void,
+  tools?: ToolDefinition[],
 ): Promise<OpenResult> {
   const failures: ProviderFailure[] = [];
+  const withTools = !!tools?.length;
+  // Sin herramientas, las opciones son las de siempre: solo el signal.
+  const options: ChatOptions = withTools ? { signal, tools } : { signal };
 
   for (const service of candidates) {
+    if (withTools && service.supportsTools !== true) {
+      // No es una caída: no se avisa a onFailure (el proveedor no entra en enfriamiento).
+      failures.push({ service: service.name, error: 'tools not supported' });
+      continue;
+    }
+
     const retries = service.retry?.retries ?? 0;
 
     for (let attempt = 0; ; attempt++) {
       signal.throwIfAborted();
       try {
-        const stream = await service.chat(messages, { signal });
+        const stream = await service.chat(messages, options);
         return { service, stream };
       } catch (err) {
         if (signal.aborted) throw err;

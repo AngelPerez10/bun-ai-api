@@ -5,7 +5,7 @@ import { corsHeaders, errorResponse, json } from './http/respond';
 import { toSSE } from './http/sse';
 import { AllProvidersFailedError, openFirstStream } from './providers/fallback';
 import type { ProviderRegistry } from './providers/registry';
-import type { ChatMessage } from './types';
+import type { ChatMessage, ToolDefinition } from './types';
 import { keyId, type ApiKeyManager } from './utils/auth';
 import { errorMessage, logger } from './utils/logger';
 import { metrics } from './utils/metrics';
@@ -73,12 +73,16 @@ export function createApp(deps: AppDeps) {
     if (parsed instanceof Response) return parsed;
 
     let messages: ChatMessage[];
+    let tools: ToolDefinition[] | undefined;
     try {
-      ({ messages } = validateChatRequest(parsed.body));
+      ({ messages, tools } = validateChatRequest(parsed.body));
     } catch (err) {
       if (err instanceof ValidationError) return errorResponse(req, err.message, 400);
       throw err;
     }
+
+    // `tools: []` es lo mismo que no mandar herramientas.
+    if (!tools?.length) tools = undefined;
 
     if (registry.services.length === 0) {
       return errorResponse(req, 'No AI provider is configured', 503);
@@ -102,6 +106,7 @@ export function createApp(deps: AppDeps) {
           registry.markFailure(service);
           logger.warn('Provider failed', { requestId, service: service.id, error: errorMessage(err) });
         },
+        tools,
       );
     } catch (err) {
       if (err instanceof AllProvidersFailedError) {
@@ -115,7 +120,12 @@ export function createApp(deps: AppDeps) {
 
     const { service, stream } = opened;
     registry.markSuccess(service, key);
-    logger.info('Chat stream started', { requestId, service: service.id, messages: messages.length });
+    logger.info('Chat stream started', {
+      requestId,
+      service: service.id,
+      messages: messages.length,
+      ...(tools ? { tools: tools.length } : {}),
+    });
 
     // El heartbeat mantiene la conexión; sin límite de inactividad para este stream.
     server.timeout(req, 0);

@@ -49,6 +49,20 @@ data: [DONE]
 
 Si el proveedor falla a mitad de respuesta llega `data: {"error":"stream_interrupted","content":"…aviso…"}` y después `[DONE]`.
 
+#### Herramientas (`tools`)
+
+El body puede traer `tools` (definiciones `{"type":"function","function":{"name","description","parameters"}}`). Entonces solo responden proveedores que declaran soporte (`supportsTools`; hoy Ollama); si ninguno lo tiene, `503`. `tools: []` es lo mismo que no mandarlo. Sin `tools`, la petición y la respuesta son exactamente las de arriba.
+
+Cuando el modelo pide ejecutar herramientas llega un evento con las llamadas (`arguments` es un objeto, tal como lo da el modelo) y después `[DONE]`:
+
+```
+data: {"tool_calls":[{"function":{"name":"buscar_syscom","arguments":{"busqueda":"cámara bala 4k"}}}]}
+
+data: [DONE]
+```
+
+Antes puede llegar texto (`{"content"}`). Quien llama ejecuta las herramientas y vuelve a llamar a `/chat` con el historial: el mensaje `assistant` con sus `tool_calls` y un mensaje `{"role":"tool","tool_name":"…","content":"…resultado…"}` por cada llamada. El mensaje de sistema del gateway siempre va primero; los `system` del cliente se conservan después.
+
 Códigos: `401` sin clave · `403` clave inválida · `400` petición inválida · `413` body demasiado grande · `429` rate limit (`Retry-After`) · `503` ninguna IA disponible (`Retry-After`, reintentable).
 
 ## Variables de entorno

@@ -1,5 +1,12 @@
 import { config } from '../config';
-import { ProviderError, type AIService, type ChatMessage, type ChatOptions } from '../types';
+import {
+  ProviderError,
+  type AIService,
+  type ChatMessage,
+  type ChatOptions,
+  type StreamEvent,
+  type ToolCall,
+} from '../types';
 import { errorMessage, logger } from '../utils/logger';
 import { tailscaleProxyUrl, tailscaleRequired, tailscaleState } from '../utils/tailscale';
 import { failFromResponse, fetchWithTimeout, parseNDJSON } from './_stream';
@@ -11,12 +18,29 @@ export function keepAlive(value: string): string | number {
   return /^-?\d+$/.test(value) ? Number(value) : value;
 }
 
+/**
+ * Herramientas pedidas en un trozo de Ollama, reducidas a `{function: {name, arguments}}`
+ * (se descartan `id`, `index`… y las llamadas sin nombre). `arguments` viaja tal cual:
+ * quien ejecuta la herramienta lo valida.
+ */
+function toolCalls(raw: unknown): ToolCall[] {
+  if (!Array.isArray(raw)) return [];
+  const calls: ToolCall[] = [];
+  for (const call of raw) {
+    const name: unknown = call?.function?.name;
+    if (typeof name !== 'string' || !name) continue;
+    calls.push({ function: { name, arguments: call.function.arguments ?? {} } });
+  }
+  return calls;
+}
+
 /** IA de Zontec: Ollama en el servidor, alcanzado por Tailscale (OLLAMA_URL=http://100.x.y.z:11434). */
 export const ollamaService: AIService = {
   id: 'ollama',
   name: NAME,
   isEnabled: () => !!config.ollama.url,
-  async chat(messages: ChatMessage[], { signal }: ChatOptions) {
+  supportsTools: true,
+  async chat(messages: ChatMessage[], { signal, tools }: ChatOptions) {
     // Sin túnel la IP 100.x no es alcanzable: fallar ya, en vez de esperar al timeout,
     // y nunca mandar los mensajes fuera del túnel.
     const proxy = tailscaleProxyUrl();
@@ -33,6 +57,8 @@ export const ollamaService: AIService = {
         body: JSON.stringify({
           model: config.ollama.model,
           messages,
+          // Sin herramientas el body queda exactamente como antes (nunca `tools: []`).
+          ...(tools?.length ? { tools } : {}),
           stream: true,
           think: config.ollama.think,
           keep_alive: keepAlive(config.ollama.keepAlive),
@@ -47,11 +73,13 @@ export const ollamaService: AIService = {
     if (!response.body) throw new Error(`${NAME} response has no body`);
     const body = response.body;
 
-    return (async function* () {
+    return (async function* (): AsyncGenerator<StreamEvent> {
       for await (const event of parseNDJSON(body)) {
         if (event?.error) throw new ProviderError(`${NAME} stream error: ${event.error}`);
         const delta: unknown = event?.message?.content;
-        if (typeof delta === 'string' && delta) yield delta;
+        if (typeof delta === 'string' && delta) yield { type: 'text', text: delta };
+        const calls = toolCalls(event?.message?.tool_calls);
+        if (calls.length) yield { type: 'tool_calls', calls };
         if (event?.done) return;
       }
     })();

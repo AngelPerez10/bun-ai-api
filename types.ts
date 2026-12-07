@@ -19,7 +19,14 @@ export interface ChatMessage {
 export interface ChatOptions {
   /** Se aborta cuando el cliente se desconecta: el proveedor debe cancelar su petición. */
   signal: AbortSignal;
+  /** Herramientas que el modelo puede pedir. Solo llega (y nunca vacío) a proveedores con `supportsTools`. */
+  tools?: ToolDefinition[];
 }
+
+/** Lo que entrega un proveedor mientras responde: texto o herramientas que el modelo pide ejecutar. */
+export type StreamEvent =
+  | { type: 'text'; text: string }
+  | { type: 'tool_calls'; calls: ToolCall[] };
 
 export interface AIService {
   /** Identificador estable (logs, métricas, configuración). */
@@ -30,7 +37,9 @@ export interface AIService {
   isEnabled(): boolean;
   /** Reintentos sobre el mismo proveedor ante errores reintentables (p. ej. 429). */
   retry?: { retries: number; backoffMs: number };
-  chat(messages: ChatMessage[], options: ChatOptions): Promise<AsyncIterable<string>>;
+  /** true si acepta `tools` y puede devolver eventos `tool_calls`. Sin esto no recibe peticiones con herramientas. */
+  supportsTools?: boolean;
+  chat(messages: ChatMessage[], options: ChatOptions): Promise<AsyncIterable<StreamEvent>>;
 }
 
 /** Error de un proveedor. `retryable` indica si tiene sentido reintentar el mismo proveedor. */

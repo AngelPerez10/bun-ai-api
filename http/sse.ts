@@ -1,3 +1,4 @@
+import type { StreamEvent } from '../types';
 import type { Outcome } from '../utils/metrics';
 
 /** Texto que ve el usuario si la respuesta se corta a medias. */
@@ -17,18 +18,19 @@ interface ToSSEOptions {
 }
 
 /**
- * Convierte el texto de un proveedor en eventos SSE:
- * - cada trozo: `data: {"content": "..."}`; los vacíos se omiten;
+ * Convierte los eventos de un proveedor en eventos SSE:
+ * - cada trozo de texto: `data: {"content": "..."}`; los vacíos se omiten;
+ * - herramientas pedidas: `data: {"tool_calls": [{"function": {"name", "arguments"}}]}`; sin llamadas se omite;
  * - sin datos durante `heartbeatMs`: comentario `: ping` (mantiene viva la conexión);
  * - al terminar: `data: [DONE]`;
  * - si el proveedor falla a mitad: un aviso visible y `[DONE]` (el cliente no ve un corte de red).
  * Si el cliente se desconecta, Bun cancela este generador y `finally` cierra el proveedor.
  */
-export async function* toSSE(source: AsyncIterable<string>, { heartbeatMs, signal, onEnd }: ToSSEOptions) {
+export async function* toSSE(source: AsyncIterable<StreamEvent>, { heartbeatMs, signal, onEnd }: ToSSEOptions) {
   const iterator = source[Symbol.asyncIterator]();
   let outcome: Outcome = 'aborted';
   let error: unknown;
-  let pending: Promise<IteratorResult<string>> | null = null;
+  let pending: Promise<IteratorResult<StreamEvent>> | null = null;
 
   try {
     while (true) {
@@ -45,7 +47,12 @@ export async function* toSSE(source: AsyncIterable<string>, { heartbeatMs, signa
       }
       pending = null;
       if (result.done) break;
-      if (result.value) yield sseData({ content: result.value });
+      const event = result.value;
+      if (event.type === 'text') {
+        if (event.text) yield sseData({ content: event.text });
+      } else if (event.calls.length) {
+        yield sseData({ tool_calls: event.calls });
+      }
     }
     outcome = 'completed';
     yield 'data: [DONE]\n\n';
