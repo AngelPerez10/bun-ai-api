@@ -12,6 +12,7 @@ Frontend Zontec → Backend Django (/api/ai/chat/) → esta API (Render)
 ## Características
 
 - **Solo IA propia**: si el servidor no responde, `/chat` devuelve 503 con `Retry-After` y el backend Django reintenta.
+- **Modelo siempre listo**: cada minuto (`OLLAMA_WARMUP_INTERVAL_MS`) revisa que el modelo siga en la GPU y, si el servidor se reinició, lo carga antes de que llegue el primer usuario.
 - **Streaming robusto**: heartbeat para conexiones largas, corte si el proveedor se cuelga, y **cancelación del proveedor si el cliente se desconecta** (la GPU deja de generar).
 - **Seguridad**: auth por API key activada por defecto, comparación en tiempo constante, claves criptográficas, rate limit por clave, límite de tamaño del body, CORS configurable, sin detalles internos en los errores.
 - **Instrucciones de Zontec** (`AI_SYSTEM_PROMPT`) antepuestas a cada conversación.
