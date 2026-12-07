@@ -6,7 +6,7 @@ import { errorMessage, logger } from './logger';
  * Túnel Tailscale en modo *userspace* para alcanzar el servidor de Zontec (Ollama) desde Render.
  *
  * Render no permite crear interfaces de red, así que tailscaled expone un proxy HTTP local
- * (TS_HTTP_PROXY) y solo las peticiones a Ollama pasan por él; la nube sale directo.
+ * (TS_HTTP_PROXY) y las peticiones a Ollama pasan por él.
  * Un supervisor reinicia tailscaled si muere y detecta cuándo vuelve a estar conectado.
  *
  * Sin TS_AUTHKEY (desarrollo local) no hace nada y Ollama se llama directo.

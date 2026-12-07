@@ -27,8 +27,8 @@ const ollamaUrl = str('OLLAMA_URL').replace(/\/+$/, '');
 function selectionStrategy(): SelectionStrategy {
   const raw = str('SELECTION_STRATEGY').toLowerCase();
   if (raw === 'priority' || raw === 'round_robin' || raw === 'sticky') return raw;
-  // Con Ollama, por defecto responde siempre la IA de Zontec y la nube queda de respaldo.
-  return ollamaUrl ? 'priority' : 'round_robin';
+  // Solo hay un proveedor (Ollama), así que la estrategia no cambia nada.
+  return 'priority';
 }
 
 export const config = {
@@ -98,33 +98,14 @@ export const config = {
     httpProxy: str('TS_HTTP_PROXY', 'localhost:1055'),
   },
 
-  // Respaldo en la nube (opcionales)
-  groq: { apiKey: str('GROQ_API_KEY'), model: str('GROQ_MODEL', 'moonshotai/kimi-k2-instruct-0905') },
-  cerebras: { apiKey: str('CEREBRAS_API_KEY'), model: str('CEREBRAS_MODEL', 'llama3.1-8b') },
-  openrouter: {
-    apiKey: str('OPENROUTER_API_KEY'),
-    model: str('OPENROUTER_MODEL', 'deepseek/deepseek-r1-0528:free'),
-    retries: num('OPENROUTER_RETRIES', 3),
-    backoffMs: num('OPENROUTER_BACKOFF_MS', 1500),
-  },
-  gemini: { apiKey: str('GEMINI_API_KEY'), model: str('GEMINI_MODEL', 'gemini-3-flash-preview') },
-  huggingface: { token: str('HF_TOKEN'), model: str('HF_MODEL', 'meta-llama/Llama-3.1-8B-Instruct:novita') },
 } as const;
 
 export function validateEnv(): { errors: string[]; warnings: string[] } {
   const errors: string[] = [];
   const warnings: string[] = [];
 
-  const anyProvider = [
-    config.ollama.url,
-    config.groq.apiKey,
-    config.cerebras.apiKey,
-    config.openrouter.apiKey,
-    config.gemini.apiKey,
-    config.huggingface.token,
-  ].some(Boolean);
-  if (!anyProvider) {
-    errors.push('No AI provider configured: set OLLAMA_URL and/or a cloud API key');
+  if (!config.ollama.url) {
+    errors.push('OLLAMA_URL is not set: there is no AI to answer /chat');
   }
 
   if (config.requireAuth && config.publicApiKeys.length === 0) {

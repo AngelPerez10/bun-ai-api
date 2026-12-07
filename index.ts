@@ -1,8 +1,6 @@
 import { createApp, defaultDeps } from './app';
 import { config, validateEnv } from './config';
 import { ProviderRegistry } from './providers/registry';
-import { cerebrasService, groqService, huggingfaceService, openrouterService } from './services/cloud';
-import { geminiService } from './services/gemini';
 import { ollamaService } from './services/ollama';
 import { apiKeyManager } from './utils/auth';
 import { logger } from './utils/logger';
@@ -13,9 +11,10 @@ const { errors, warnings } = validateEnv();
 errors.forEach(e => logger.error(e));
 warnings.forEach(w => logger.warn(w));
 
-// Orden = prioridad: Ollama (servidor de Zontec) primero; la nube es respaldo.
+// Única IA: Ollama (qwen) en el servidor de Zontec. Sin respaldo en la nube: los mensajes
+// nunca salen de la red de Zontec; si el servidor no responde, /chat devuelve 503.
 const registry = new ProviderRegistry(
-  [ollamaService, groqService, cerebrasService, openrouterService, geminiService, huggingfaceService],
+  [ollamaService],
   { strategy: config.selectionStrategy, stickyTtlMs: config.stickyTtlMs, cooldownMs: config.providerCooldownMs },
 );
 
@@ -34,5 +33,5 @@ logger.info('Server started', {
   apiKeys: apiKeyManager.size,
 });
 
-// En segundo plano: mientras Tailscale conecta, Ollama se salta y responde el respaldo.
+// En segundo plano: mientras Tailscale conecta, /chat responde 503 y el backend reintenta.
 void startTailscale();

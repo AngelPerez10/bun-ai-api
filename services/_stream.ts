@@ -60,22 +60,6 @@ export async function* parseNDJSON(body: ReadableStream<Uint8Array>, options?: R
   }
 }
 
-/** SSE estilo OpenAI: devuelve el JSON de cada `data:`; termina en `[DONE]`. */
-export async function* parseSSE(body: ReadableStream<Uint8Array>, options?: ReadOptions): AsyncGenerator<any> {
-  for await (const raw of lines(readText(body, options), /\r?\n/)) {
-    const line = raw.trim();
-    if (!line.startsWith('data:')) continue;
-    const data = line.slice(5).trim();
-    if (!data) continue;
-    if (data === '[DONE]') return;
-    try {
-      yield JSON.parse(data);
-    } catch {
-      // evento no JSON: se ignora
-    }
-  }
-}
-
 /** 429 y 5xx merecen reintento; 4xx no (clave mala, petición inválida). */
 export function isRetryableStatus(status: number): boolean {
   return status === 429 || status >= 500;

@@ -56,9 +56,9 @@ describe('app', () => {
   });
 
   test('respaldo: si el primero falla responde el segundo', async () => {
-    const { url } = start([fakeService('ollama', { fail: 'fatal' }), fakeService('groq')]);
+    const { url } = start([fakeService('ollama', { fail: 'fatal' }), fakeService('otro')]);
     const res = await fetch(`${url}/chat`, { method: 'POST', body: chatBody, headers: authed });
-    expect(await res.text()).toContain('hola desde groq');
+    expect(await res.text()).toContain('hola desde otro');
   });
 
   test('todos caídos: 503 con Retry-After y sin detalles internos', async () => {
