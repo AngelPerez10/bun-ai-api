@@ -1,6 +1,19 @@
+export interface ToolCall {
+  function: { name: string; arguments: Record<string, unknown> };
+}
+
+export interface ToolDefinition {
+  type: 'function';
+  function: { name: string; description: string; parameters: Record<string, unknown> };
+}
+
 export interface ChatMessage {
-  role: 'user' | 'assistant' | 'system';
+  role: 'user' | 'assistant' | 'system' | 'tool';
   content: string;
+  /** Solo en mensajes `assistant`: herramientas que el modelo pidió ejecutar. */
+  tool_calls?: ToolCall[];
+  /** Solo en mensajes `tool`: nombre de la herramienta cuyo resultado trae `content`. */
+  tool_name?: string;
 }
 
 export interface ChatOptions {

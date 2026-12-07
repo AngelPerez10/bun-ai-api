@@ -43,6 +43,9 @@ export const config = {
   // Validación de /chat
   maxMessagesPerRequest: 50,
   maxMessageLength: 10000,
+  // Herramientas que el cliente puede ofrecer al modelo por petición.
+  maxTools: num('AI_MAX_TOOLS', 8),
+  maxToolsBytes: num('AI_MAX_TOOLS_BYTES', 16384),
 
   // Autenticación: activada salvo que se desactive explícitamente (falla cerrada).
   requireAuth: bool('REQUIRE_AUTH', true),
