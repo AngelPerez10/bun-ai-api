@@ -16,6 +16,13 @@ function bool(name: string, fallback: boolean): boolean {
   return ['1', 'true', 'yes', 'on'].includes(raw);
 }
 
+// `OLLAMA_THINK`: «low», «medium» o «high» (gpt-oss no deja apagar el razonamiento); si no, sí/no.
+function thinkSetting(name: string, fallback: boolean): boolean | 'low' | 'medium' | 'high' {
+  const raw = (process.env[name] ?? '').trim().toLowerCase();
+  if (raw === 'low' || raw === 'medium' || raw === 'high') return raw;
+  return bool(name, fallback);
+}
+
 function list(name: string): string[] {
   return (process.env[name] ?? '').split(',').map(s => s.trim()).filter(Boolean);
 }
@@ -90,7 +97,7 @@ export const config = {
     numCtx: num('OLLAMA_NUM_CTX', 8192),
     // Espera máxima a la primera respuesta (incluye cargar el modelo en la GPU).
     connectTimeoutMs: num('OLLAMA_CONNECT_TIMEOUT_MS', 45000),
-    think: bool('OLLAMA_THINK', false),
+    think: thinkSetting('OLLAMA_THINK', false),
     // Tope de tokens por respuesta, para que nadie ocupe la GPU indefinidamente.
     numPredict: num('OLLAMA_NUM_PREDICT', 2048),
     // Temperatura cuando la petición ofrece herramientas: a la por defecto, qwen a veces
