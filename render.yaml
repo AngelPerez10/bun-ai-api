@@ -20,8 +20,9 @@ services:
       - key: RATE_LIMIT_WINDOW_MS
         value: 60000
       # IA de Zontec: Ollama en el servidor, alcanzado por Tailscale.
+      # Se pone a mano en el panel: http://<IP de Tailscale del servidor>:11434
       - key: OLLAMA_URL
-        value: http://100.x.y.z:11434
+        sync: false
       - key: OLLAMA_MODEL
         value: qwen3.5:9b
       - key: OLLAMA_TOOLS_TEMPERATURE
